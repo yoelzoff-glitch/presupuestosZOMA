@@ -173,6 +173,10 @@ export default function EditarProductoPage() {
       // Parse string prices to numbers for saving
       const parsedSalePrice = salePriceStr === '' ? 0 : Number(salePriceStr)
       const parsedCostPrice = costPriceStr === '' ? 0 : Number(costPriceStr)
+      const savedCostPrice = isServices ? 0 : parsedCostPrice
+      const priceChanged =
+        parsedSalePrice !== Number(product.sale_price ?? 0) ||
+        savedCostPrice !== Number(product.cost_price ?? 0)
       // 1. Update Product
       const { error: prodErr } = await supabase
         .from('products')
@@ -181,8 +185,9 @@ export default function EditarProductoPage() {
           name: product.name,
           supplier: isServices ? null : product.supplier,
           category: product.category,
-          cost_price: isServices ? 0 : parsedCostPrice,
+          cost_price: savedCostPrice,
           sale_price: parsedSalePrice,
+          ...(priceChanged ? { last_price_update: new Date().toISOString() } : {}),
           stock_quantity: isServices ? 0 : product.stock_quantity,
           min_stock_level: isServices ? 0 : product.min_stock_level,
           track_stock: isServices ? false : product.track_stock,
@@ -192,6 +197,13 @@ export default function EditarProductoPage() {
         .eq('id', id)
 
       if (prodErr) throw prodErr
+
+      // Keep the saved prices as the baseline for subsequent saves.
+      setProduct(current => current ? {
+        ...current,
+        cost_price: savedCostPrice,
+        sale_price: parsedSalePrice,
+      } : current)
 
       if (!isServices) {
         // 2. Update Recipe (Delete and Re-insert for simplicity in this version)
